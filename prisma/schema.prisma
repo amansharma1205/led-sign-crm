@@ -1,0 +1,616 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum UserRole {
+  ADMIN
+  MANAGER
+  SALES_REP
+  PRODUCTION
+}
+
+enum LeadSourceChannel {
+  INDIAMART
+  CSV_IMPORT
+  MANUAL
+}
+
+enum BoardType {
+  GLOW_SIGN_BOARD
+  LED_LETTER
+  ACRYLIC_SIGN_BOARD
+  NEON_SIGN
+  DIGITAL_DISPLAY
+  ACP_SIGN_BOARD
+  OTHER
+}
+
+enum InstallationEnvironment {
+  INDOOR
+  OUTDOOR
+}
+
+enum DimensionUnit {
+  MM
+  CM
+  METER
+  INCH
+  FOOT
+}
+
+enum ActivityType {
+  CALL
+  INCOMING_CALL
+  OUTGOING_CALL
+  WHATSAPP
+  EMAIL
+  MEETING
+  NOTE
+  STATUS_CHANGE
+  QUOTATION
+  ORDER_UPDATE
+  ORDER_CONFIRMED
+  FOLLOW_UP_SCHEDULED
+  FOLLOW_UP_COMPLETED
+  FOLLOW_UP_CANCELLED
+  FOLLOW_UP_RESCHEDULED
+  PAYMENT_UPDATE
+  OTHER
+}
+
+enum FollowUpStatus {
+  PENDING
+  COMPLETED
+  CANCELLED
+}
+
+enum PaymentStatus {
+  NOT_REQUESTED
+  ADVANCE_REQUESTED
+  PARTIALLY_PAID
+  PAID
+  OVERDUE
+  REFUNDED
+}
+
+enum PaymentEventType {
+  ADVANCE_REQUESTED
+  PAYMENT_RECEIVED
+  REFUND_ISSUED
+}
+
+enum QuotationStatus {
+  DRAFT
+  SENT
+  VIEWED
+  ACCEPTED
+  REJECTED
+  EXPIRED
+  SUPERSEDED
+}
+
+enum QuotationCostCategory {
+  MATERIAL
+  LED_COMPONENT
+  FABRICATION
+  INSTALLATION
+  TRANSPORTATION
+  OTHER
+}
+
+enum OrderStage {
+  DESIGN_APPROVAL
+  PRODUCTION
+  QUALITY_CHECK
+  READY_FOR_DISPATCH
+  INSTALLATION
+  COMPLETED
+  CANCELLED
+}
+
+enum ImportStatus {
+  UPLOADED
+  PREVIEWED
+  PROCESSING
+  COMPLETED
+  COMPLETED_WITH_ERRORS
+  FAILED
+}
+
+enum ImportRowStatus {
+  PENDING
+  IMPORTED
+  SKIPPED
+  FAILED
+}
+
+enum SyncDirection {
+  WEBHOOK
+  PULL
+}
+
+enum SyncStatus {
+  SUCCESS
+  FAILED
+  SKIPPED
+}
+
+enum ExternalIdentifierProvider {
+  INDIAMART
+  OTHER
+}
+
+model User {
+  id                 String               @id @default(uuid()) @db.Uuid
+  name               String
+  email              String               @unique
+  passwordHash       String?              @map("password_hash")
+  role               UserRole             @default(SALES_REP)
+  isActive           Boolean              @default(true) @map("is_active")
+  createdAt          DateTime             @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt          DateTime             @updatedAt @map("updated_at") @db.Timestamptz(3)
+  assignedLeads      Lead[]               @relation("LeadAssignee")
+  createdLeads       Lead[]               @relation("LeadCreator")
+  assignedFollowUps  FollowUp[]           @relation("FollowUpAssignee")
+  createdFollowUps   FollowUp[]           @relation("FollowUpCreator")
+  activities         Activity[]
+  leadStatusChanges  LeadStatusHistory[]
+  uploadedFiles      LeadReferenceFile[]
+  createdQuotations  Quotation[]          @relation("QuotationCreator")
+  quotationRevisions QuotationRevision[]  
+  assignedOrders     SalesOrder[]         @relation("OrderAssignee")
+  orderStatusChanges OrderStatusHistory[]
+  importBatches      ImportBatch[]
+  paymentEvents      PaymentEvent[]
+
+  @@map("users")
+}
+
+model LeadStatus {
+  id         String   @id @default(uuid()) @db.Uuid
+  code       String   @unique
+  name       String
+  sortOrder  Int      @unique @map("sort_order")
+  isTerminal Boolean  @default(false) @map("is_terminal")
+  isWon      Boolean  @default(false) @map("is_won")
+  isActive   Boolean  @default(true) @map("is_active")
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt  DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+  leads      Lead[]
+
+  @@map("lead_statuses")
+}
+
+model Company {
+  id         String    @id @default(uuid()) @db.Uuid
+  name       String
+  website    String?
+  gstin      String?
+  address    String?
+  city       String?
+  region     String?
+  postalCode String?   @map("postal_code")
+  country    String?
+  notes      String?
+  createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt  DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+  contacts   Contact[]
+  leads      Lead[]
+
+  @@index([name])
+  @@map("companies")
+}
+
+model Contact {
+  id        String   @id @default(uuid()) @db.Uuid
+  companyId String?  @map("company_id") @db.Uuid
+  firstName String   @map("first_name")
+  lastName  String?  @map("last_name")
+  jobTitle  String?  @map("job_title")
+  email     String?
+  mobile    String?
+  phone     String?
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+  company   Company? @relation(fields: [companyId], references: [id], onDelete: SetNull)
+  leads     Lead[]
+
+  @@index([email])
+  @@index([mobile])
+  @@index([phone])
+  @@index([companyId])
+  @@map("contacts")
+}
+
+model Lead {
+  id                  String                   @id @default(uuid()) @db.Uuid
+  enquiryNumber       String                   @unique @map("enquiry_number")
+  title               String?
+  contactId           String?                  @map("contact_id") @db.Uuid
+  companyId           String?                  @map("company_id") @db.Uuid
+  statusId            String                   @map("status_id") @db.Uuid
+  assignedToId        String?                  @map("assigned_to_id") @db.Uuid
+  createdById         String?                  @map("created_by_id") @db.Uuid
+  sourceChannel       LeadSourceChannel        @map("source_channel")
+  sourceLabel         String?                  @map("source_label")
+  estimatedValue      Decimal?                 @map("estimated_value") @db.Decimal(14, 2)
+  currency            String                   @default("INR") @db.VarChar(3)
+  customerNotes       String?                  @map("customer_notes")
+  sourceEnquiredAt    DateTime?                @map("source_enquired_at") @db.Timestamptz(3)
+  isTestData          Boolean                  @default(false) @map("is_test_data")
+  lastContactedAt     DateTime?                @map("last_contacted_at") @db.Timestamptz(3)
+  archivedAt          DateTime?                @map("archived_at") @db.Timestamptz(3)
+  createdAt           DateTime                 @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt           DateTime                 @updatedAt @map("updated_at") @db.Timestamptz(3)
+  contact             Contact?                 @relation(fields: [contactId], references: [id], onDelete: SetNull)
+  company             Company?                 @relation(fields: [companyId], references: [id], onDelete: SetNull)
+  status              LeadStatus               @relation(fields: [statusId], references: [id], onDelete: Restrict)
+  assignedTo          User?                    @relation("LeadAssignee", fields: [assignedToId], references: [id], onDelete: SetNull)
+  createdBy           User?                    @relation("LeadCreator", fields: [createdById], references: [id], onDelete: SetNull)
+  requirements        LeadRequirement[]
+  externalIdentifiers LeadExternalIdentifier[]
+  followUps           FollowUp[]
+  activities          Activity[]
+  statusHistory       LeadStatusHistory[]
+  quotations          Quotation[]
+  orders              SalesOrder[]
+  importRows          ImportRow[]
+  syncLogs            IntegrationSyncLog[]
+  leadReferenceFiles  LeadReferenceFile[]
+
+  @@index([statusId, createdAt])
+  @@index([assignedToId, statusId])
+  @@index([sourceChannel, createdAt])
+  @@index([companyId])
+  @@map("leads")
+}
+
+model LeadRequirement {
+  id                      String                   @id @default(uuid()) @db.Uuid
+  leadId                  String                   @map("lead_id") @db.Uuid
+  boardType               BoardType?               @map("board_type")
+  width                   Decimal?                 @db.Decimal(10, 2)
+  height                  Decimal?                 @db.Decimal(10, 2)
+  dimensionUnit           DimensionUnit?           @map("dimension_unit")
+  installationEnvironment InstallationEnvironment? @map("installation_environment")
+  materialRequirements    String?                  @map("material_requirements")
+  lightingRequirements    String?                  @map("lighting_requirements")
+  quantity                Int?
+  installationAddress     String?                  @map("installation_address")
+  installationCity        String?                  @map("installation_city")
+  installationRegion      String?                  @map("installation_region")
+  installationPostalCode  String?                  @map("installation_postal_code")
+  installationCountry     String?                  @map("installation_country")
+  customerRequirements    String?                  @map("customer_requirements")
+  createdAt               DateTime                 @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt               DateTime                 @updatedAt @map("updated_at") @db.Timestamptz(3)
+  lead                    Lead                     @relation(fields: [leadId], references: [id], onDelete: Cascade)
+  referenceFiles          LeadReferenceFile[]
+
+  @@index([leadId])
+  @@map("lead_requirements")
+}
+
+model LeadReferenceFile {
+  id            String           @id @default(uuid()) @db.Uuid
+  leadId        String           @map("lead_id") @db.Uuid
+  requirementId String?          @map("requirement_id") @db.Uuid
+  uploadedById  String?          @map("uploaded_by_id") @db.Uuid
+  storageKey    String           @unique @map("storage_key")
+  fileName      String           @map("file_name")
+  contentType   String           @map("content_type")
+  byteSize      BigInt           @map("byte_size")
+  isTestData    Boolean          @default(false) @map("is_test_data")
+  createdAt     DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
+  lead          Lead             @relation(fields: [leadId], references: [id], onDelete: Cascade)
+  requirement   LeadRequirement? @relation(fields: [requirementId], references: [id], onDelete: SetNull)
+  uploadedBy    User?            @relation(fields: [uploadedById], references: [id], onDelete: SetNull)
+
+  @@index([leadId])
+  @@map("lead_reference_files")
+}
+
+model LeadExternalIdentifier {
+  id         String                     @id @default(uuid()) @db.Uuid
+  leadId     String                     @map("lead_id") @db.Uuid
+  provider   ExternalIdentifierProvider
+  externalId String                     @map("external_id")
+  rawPayload Json?                      @map("raw_payload") @db.JsonB
+  createdAt  DateTime                   @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt  DateTime                   @updatedAt @map("updated_at") @db.Timestamptz(3)
+  lead       Lead                       @relation(fields: [leadId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, externalId])
+  @@index([leadId])
+  @@map("lead_external_identifiers")
+}
+
+model FollowUp {
+  id                String         @id @default(uuid()) @db.Uuid
+  leadId            String         @map("lead_id") @db.Uuid
+  assignedToId      String?        @map("assigned_to_id") @db.Uuid
+  createdById       String?        @map("created_by_id") @db.Uuid
+  rescheduledFromId String?        @map("rescheduled_from_id") @db.Uuid
+  title             String
+  description       String?
+  dueAt             DateTime       @map("due_at") @db.Timestamptz(3)
+  status            FollowUpStatus @default(PENDING)
+  completedAt       DateTime?      @map("completed_at") @db.Timestamptz(3)
+  cancelledAt       DateTime?      @map("cancelled_at") @db.Timestamptz(3)
+  createdAt         DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt         DateTime       @updatedAt @map("updated_at") @db.Timestamptz(3)
+  lead              Lead           @relation(fields: [leadId], references: [id], onDelete: Cascade)
+  assignedTo        User?          @relation("FollowUpAssignee", fields: [assignedToId], references: [id], onDelete: SetNull)
+  createdBy         User?          @relation("FollowUpCreator", fields: [createdById], references: [id], onDelete: SetNull)
+  rescheduledFrom   FollowUp?      @relation("FollowUpReschedule", fields: [rescheduledFromId], references: [id], onDelete: SetNull)
+  rescheduledTo     FollowUp[]     @relation("FollowUpReschedule")
+
+  @@index([assignedToId, dueAt, completedAt])
+  @@index([status, dueAt])
+  @@index([leadId, dueAt])
+  @@index([rescheduledFromId])
+  @@map("follow_ups")
+}
+
+model Activity {
+  id         String       @id @default(uuid()) @db.Uuid
+  leadId     String       @map("lead_id") @db.Uuid
+  actorId    String?      @map("actor_id") @db.Uuid
+  type       ActivityType
+  subject    String?
+  body       String?
+  occurredAt DateTime     @default(now()) @map("occurred_at") @db.Timestamptz(3)
+  metadata   Json?        @db.JsonB
+  createdAt  DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
+  lead       Lead         @relation(fields: [leadId], references: [id], onDelete: Cascade)
+  actor      User?        @relation(fields: [actorId], references: [id], onDelete: SetNull)
+
+  @@index([leadId, occurredAt])
+  @@map("activities")
+}
+
+model LeadStatusHistory {
+  id          String   @id @default(uuid()) @db.Uuid
+  leadId      String   @map("lead_id") @db.Uuid
+  changedById String?  @map("changed_by_id") @db.Uuid
+  fromStatus  String?  @map("from_status")
+  toStatus    String   @map("to_status")
+  note        String?
+  changedAt   DateTime @default(now()) @map("changed_at") @db.Timestamptz(3)
+  lead        Lead     @relation(fields: [leadId], references: [id], onDelete: Cascade)
+  changedBy   User?    @relation(fields: [changedById], references: [id], onDelete: SetNull)
+
+  @@index([leadId, changedAt])
+  @@map("lead_status_history")
+}
+
+model Quotation {
+  id              String          @id @default(uuid()) @db.Uuid
+  quotationNumber String          @unique @map("quotation_number")
+  leadId          String          @map("lead_id") @db.Uuid
+  createdById     String?         @map("created_by_id") @db.Uuid
+  version         Int             @default(1)
+  status          QuotationStatus @default(DRAFT)
+  currency        String          @default("INR") @db.VarChar(3)
+  publicAccessToken String?        @unique @map("public_access_token") @db.VarChar(64)
+  publicAccessRevokedAt DateTime?  @map("public_access_revoked_at") @db.Timestamptz(3)
+  customerName    String?         @map("customer_name")
+  companyName     String?         @map("company_name")
+  customerPhone   String?         @map("customer_phone")
+  customerEmail   String?         @map("customer_email")
+  billingAddress  String?         @map("billing_address")
+  installationLocation String?    @map("installation_location")
+  screenType      String?         @map("screen_type")
+  environment     InstallationEnvironment?
+  screenDimensionUnit DimensionUnit? @map("screen_dimension_unit")
+  pixelPitch       String?         @map("pixel_pitch")
+  screenWidth      Decimal?        @map("screen_width") @db.Decimal(10, 2)
+  screenHeight     Decimal?        @map("screen_height") @db.Decimal(10, 2)
+  screenArea       Decimal?        @map("screen_area") @db.Decimal(12, 3)
+  cabinetQuantity  Int?            @map("cabinet_quantity")
+  cabinetDimensions String?        @map("cabinet_dimensions")
+  refreshRate      String?         @map("refresh_rate")
+  controllerDetails String?        @map("controller_details")
+  projectDescription String?       @map("project_description")
+  paymentTerms     String?         @map("payment_terms")
+  warranty         String?         @map("warranty")
+  productAmount   Decimal         @default(0) @map("product_amount") @db.Decimal(14, 2)
+  controllerAmount Decimal        @default(0) @map("controller_amount") @db.Decimal(14, 2)
+  installationAmount Decimal      @default(0) @map("installation_amount") @db.Decimal(14, 2)
+  transportationAmount Decimal    @default(0) @map("transportation_amount") @db.Decimal(14, 2)
+  additionalAmount Decimal        @default(0) @map("additional_amount") @db.Decimal(14, 2)
+  discountAmount  Decimal         @default(0) @map("discount_amount") @db.Decimal(14, 2)
+  taxableAmount   Decimal         @default(0) @map("taxable_amount") @db.Decimal(14, 2)
+  subtotal        Decimal         @default(0) @db.Decimal(14, 2)
+  taxRate         Decimal?        @map("tax_rate") @db.Decimal(6, 3)
+  taxAmount       Decimal?        @map("tax_amount") @db.Decimal(14, 2)
+  totalAmount     Decimal?        @map("total_amount") @db.Decimal(14, 2)
+  pendingFields   String[]        @default([]) @map("pending_fields")
+  validUntil      DateTime?       @map("valid_until") @db.Date
+  sentAt          DateTime?       @map("sent_at") @db.Timestamptz(3)
+  viewedAt        DateTime?       @map("viewed_at") @db.Timestamptz(3)
+  acceptedAt      DateTime?       @map("accepted_at") @db.Timestamptz(3)
+  rejectedAt      DateTime?       @map("rejected_at") @db.Timestamptz(3)
+  customerNotes   String?         @map("customer_notes")
+  internalNotes   String?         @map("internal_notes")
+  createdAt       DateTime        @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt       DateTime        @updatedAt @map("updated_at") @db.Timestamptz(3)
+  lead            Lead            @relation(fields: [leadId], references: [id], onDelete: Cascade)
+  createdBy       User?           @relation("QuotationCreator", fields: [createdById], references: [id], onDelete: SetNull)
+  items           QuotationItem[]
+  revisions       QuotationRevision[]
+  orders          SalesOrder[]
+
+  @@unique([leadId, version])
+  @@index([leadId, status])
+  @@map("quotations")
+}
+
+model QuotationRevision {
+  id           String    @id @default(uuid()) @db.Uuid
+  quotationId  String    @map("quotation_id") @db.Uuid
+  revision     Int
+  snapshot     Json      @db.JsonB
+  changedById  String?   @map("changed_by_id") @db.Uuid
+  createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  quotation    Quotation @relation(fields: [quotationId], references: [id], onDelete: Cascade)
+  changedBy    User?     @relation(fields: [changedById], references: [id], onDelete: SetNull)
+
+  @@unique([quotationId, revision])
+  @@index([quotationId, createdAt])
+  @@map("quotation_revisions")
+}
+
+model QuotationNumberSequence {
+  key   String @id
+  value BigInt @default(0)
+
+  @@map("quotation_number_sequence")
+}
+
+model QuotationItem {
+  id          String                @id @default(uuid()) @db.Uuid
+  quotationId String                @map("quotation_id") @db.Uuid
+  category    QuotationCostCategory
+  description String
+  quantity    Decimal               @default(1) @db.Decimal(12, 3)
+  unitCost    Decimal               @map("unit_cost") @db.Decimal(14, 2)
+  lineTotal   Decimal               @map("line_total") @db.Decimal(14, 2)
+  sortOrder   Int                   @default(0) @map("sort_order")
+  createdAt   DateTime              @default(now()) @map("created_at") @db.Timestamptz(3)
+  quotation   Quotation             @relation(fields: [quotationId], references: [id], onDelete: Cascade)
+
+  @@index([quotationId, sortOrder])
+  @@map("quotation_items")
+}
+
+model SalesOrder {
+  id                  String               @id @default(uuid()) @db.Uuid
+  orderNumber         String               @unique @map("order_number")
+  leadId              String               @map("lead_id") @db.Uuid
+  quotationId         String?              @map("quotation_id") @db.Uuid
+  assignedToId        String?              @map("assigned_to_id") @db.Uuid
+  stage               OrderStage           @default(DESIGN_APPROVAL)
+  currency            String               @default("INR") @db.VarChar(3)
+  orderValue          Decimal              @map("order_value") @db.Decimal(14, 2)
+  paymentStatus       PaymentStatus        @default(NOT_REQUESTED) @map("payment_status")
+  paymentDueAt        DateTime?            @map("payment_due_at") @db.Timestamptz(3)
+  designApprovedAt    DateTime?            @map("design_approved_at") @db.Timestamptz(3)
+  productionStartedAt DateTime?            @map("production_started_at") @db.Timestamptz(3)
+  qualityCheckedAt    DateTime?            @map("quality_checked_at") @db.Timestamptz(3)
+  readyForDispatchAt  DateTime?            @map("ready_for_dispatch_at") @db.Timestamptz(3)
+  installationAt      DateTime?            @map("installation_at") @db.Timestamptz(3)
+  completedAt         DateTime?            @map("completed_at") @db.Timestamptz(3)
+  customerNotes       String?              @map("customer_notes")
+  internalNotes       String?              @map("internal_notes")
+  createdAt           DateTime             @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt           DateTime             @updatedAt @map("updated_at") @db.Timestamptz(3)
+  lead                Lead                 @relation(fields: [leadId], references: [id], onDelete: Restrict)
+  quotation           Quotation?           @relation(fields: [quotationId], references: [id], onDelete: SetNull)
+  assignedTo          User?                @relation("OrderAssignee", fields: [assignedToId], references: [id], onDelete: SetNull)
+  statusHistory       OrderStatusHistory[]
+  paymentEvents       PaymentEvent[]
+
+  @@index([leadId])
+  @@index([stage, createdAt])
+  @@index([assignedToId, stage])
+  @@index([paymentStatus, paymentDueAt])
+  @@map("sales_orders")
+}
+
+model PaymentEvent {
+  id                   String           @id @default(uuid()) @db.Uuid
+  orderId              String           @map("order_id") @db.Uuid
+  recordedById         String?          @map("recorded_by_id") @db.Uuid
+  type                 PaymentEventType
+  amount               Decimal          @db.Decimal(14, 2)
+  paymentMethod        String?          @map("payment_method")
+  transactionReference String?          @map("transaction_reference")
+  note                 String?
+  occurredAt           DateTime         @default(now()) @map("occurred_at") @db.Timestamptz(3)
+  createdAt            DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
+  order                SalesOrder       @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  recordedBy           User?            @relation(fields: [recordedById], references: [id], onDelete: SetNull)
+
+  @@index([orderId, occurredAt])
+  @@map("payment_events")
+}
+
+model OrderStatusHistory {
+  id          String      @id @default(uuid()) @db.Uuid
+  orderId     String      @map("order_id") @db.Uuid
+  changedById String?     @map("changed_by_id") @db.Uuid
+  fromStage   OrderStage? @map("from_stage")
+  toStage     OrderStage  @map("to_stage")
+  note        String?
+  changedAt   DateTime    @default(now()) @map("changed_at") @db.Timestamptz(3)
+  order       SalesOrder  @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  changedBy   User?       @relation(fields: [changedById], references: [id], onDelete: SetNull)
+
+  @@index([orderId, changedAt])
+  @@map("order_status_history")
+}
+
+model ImportBatch {
+  id             String       @id @default(uuid()) @db.Uuid
+  uploadedById   String?      @map("uploaded_by_id") @db.Uuid
+  fileName       String       @map("file_name")
+  fileType       String       @map("file_type")
+  status         ImportStatus @default(UPLOADED)
+  columnMapping  Json?        @map("column_mapping") @db.JsonB
+  totalRows      Int          @default(0) @map("total_rows")
+  successfulRows Int          @default(0) @map("successful_rows")
+  skippedRows    Int          @default(0) @map("skipped_rows")
+  failedRows     Int          @default(0) @map("failed_rows")
+  createdAt      DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
+  completedAt    DateTime?    @map("completed_at") @db.Timestamptz(3)
+  uploadedBy     User?        @relation(fields: [uploadedById], references: [id], onDelete: SetNull)
+  rows           ImportRow[]
+
+  @@index([createdAt])
+  @@map("import_batches")
+}
+
+model ImportRow {
+  id               String          @id @default(uuid()) @db.Uuid
+  batchId          String          @map("batch_id") @db.Uuid
+  leadId           String?         @map("lead_id") @db.Uuid
+  rowNumber        Int             @map("row_number")
+  rawData          Json            @map("raw_data") @db.JsonB
+  status           ImportRowStatus @default(PENDING)
+  validationErrors Json?           @map("validation_errors") @db.JsonB
+  duplicateOf      String?         @map("duplicate_of") @db.Uuid
+  processedAt      DateTime?       @map("processed_at") @db.Timestamptz(3)
+  batch            ImportBatch     @relation(fields: [batchId], references: [id], onDelete: Cascade)
+  lead             Lead?           @relation(fields: [leadId], references: [id], onDelete: SetNull)
+
+  @@unique([batchId, rowNumber])
+  @@index([batchId, status])
+  @@index([leadId])
+  @@map("import_rows")
+}
+
+model IntegrationSyncLog {
+  id              String        @id @default(uuid()) @db.Uuid
+  direction       SyncDirection
+  status          SyncStatus
+  leadId          String?       @map("lead_id") @db.Uuid
+  externalQueryId String?       @map("external_query_id")
+  isTestData      Boolean       @default(false) @map("is_test_data")
+  requestPayload  Json?         @map("request_payload") @db.JsonB
+  responsePayload Json?         @map("response_payload") @db.JsonB
+  errorMessage    String?       @map("error_message")
+  startedAt       DateTime      @default(now()) @map("started_at") @db.Timestamptz(3)
+  completedAt     DateTime?     @map("completed_at") @db.Timestamptz(3)
+  lead            Lead?         @relation(fields: [leadId], references: [id], onDelete: SetNull)
+
+  @@index([startedAt])
+  @@index([status, startedAt])
+  @@index([externalQueryId])
+  @@map("integration_sync_logs")
+}
