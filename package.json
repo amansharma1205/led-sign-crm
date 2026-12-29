@@ -12,6 +12,7 @@
     "db:migrate": "prisma migrate dev",
     "db:deploy": "prisma migrate deploy",
     "db:status": "prisma migrate status",
+    "test:attendance": "node --import tsx --test src/lib/attendance.test.ts",
     "employee:create": "tsx scripts/create-employee.ts",
     "test:quick-enquiry": "node --env-file-if-exists=.env --import tsx --test src/lib/quick-enquiry.test.ts"
   },

@@ -167,8 +167,52 @@ model User {
   orderStatusChanges OrderStatusHistory[]
   importBatches      ImportBatch[]
   paymentEvents      PaymentEvent[]
+  attendance         Attendance[]             @relation("AttendanceEmployee")
+  attendanceCorrections AttendanceCorrection[] @relation("AttendanceCorrectionAdmin")
 
   @@map("users")
+}
+
+enum AttendanceStatus {
+  PRESENT
+  LATE
+  INCOMPLETE
+}
+
+model Attendance {
+  id                  String           @id @default(uuid()) @db.Uuid
+  employeeId          String           @map("employee_id") @db.Uuid
+  attendanceDate      DateTime         @map("attendance_date") @db.Date
+  checkInAt           DateTime         @map("check_in_at") @db.Timestamptz(3)
+  checkOutAt          DateTime?        @map("check_out_at") @db.Timestamptz(3)
+  status              AttendanceStatus @default(INCOMPLETE)
+  totalWorkingMinutes Int?             @map("total_working_minutes")
+  employeeNote        String?          @map("employee_note")
+  createdAt           DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt           DateTime         @updatedAt @map("updated_at") @db.Timestamptz(3)
+  employee            User             @relation("AttendanceEmployee", fields: [employeeId], references: [id], onDelete: Restrict)
+  corrections         AttendanceCorrection[]
+
+  @@unique([employeeId, attendanceDate])
+  @@index([attendanceDate, status])
+  @@map("attendances")
+}
+
+model AttendanceCorrection {
+  id                  String     @id @default(uuid()) @db.Uuid
+  attendanceId        String     @map("attendance_id") @db.Uuid
+  adminUserId         String     @map("admin_user_id") @db.Uuid
+  originalCheckInAt   DateTime?  @map("original_check_in_at") @db.Timestamptz(3)
+  originalCheckOutAt  DateTime?  @map("original_check_out_at") @db.Timestamptz(3)
+  correctedCheckInAt  DateTime   @map("corrected_check_in_at") @db.Timestamptz(3)
+  correctedCheckOutAt DateTime?  @map("corrected_check_out_at") @db.Timestamptz(3)
+  reason              String
+  correctedAt         DateTime   @default(now()) @map("corrected_at") @db.Timestamptz(3)
+  attendance          Attendance @relation(fields: [attendanceId], references: [id], onDelete: Restrict)
+  admin               User       @relation("AttendanceCorrectionAdmin", fields: [adminUserId], references: [id], onDelete: Restrict)
+
+  @@index([attendanceId, correctedAt])
+  @@map("attendance_corrections")
 }
 
 model LeadStatus {

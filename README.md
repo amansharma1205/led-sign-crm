@@ -61,3 +61,14 @@ must be entered by the employee before a quotation can be issued. Product cost i
 other charge and discount must have a value or be explicitly marked not applicable. Calculations are
 validated and recomputed on the server before creating the lead and quotation in one database
 transaction. Run `npm run test:quick-enquiry` for the unit and rollback integration checks.
+
+## Employee attendance
+
+Attendance uses the existing `User` accounts and login session. Each employee can record one session per Asia/Kolkata calendar day; employees see their own history, while administrators can review the team and audit corrections. GPS, multiple shifts, and multiple sessions per day are outside Phase 1.
+
+Set `ATTENDANCE_OFFICE_START`, `ATTENDANCE_OFFICE_CLOSE`, and `ATTENDANCE_LATE_GRACE_MINUTES` in the server environment to configure the displayed office schedule and late classification. Defaults are 09:30, 18:00, and 10 minutes. Apply the new migration with the normal deployment migration process after reviewing it; it has not been applied as part of this implementation.
+
+Run `npm run test:attendance` for attendance logic tests.
+
+
+gh auth switch --user amansharma12055

@@ -13,6 +13,7 @@ const navigation = [
   { href: "/quotations", label: "Quotations", icon: "▧" },
   { href: "/quick-enquiry", label: "AI Quick Enquiry", icon: "✦" },
   { href: "/orders", label: "Production orders", icon: "▣" },
+  { href: "/attendance", label: "Attendance", icon: "◉" },
   { href: "/employees", label: "Employees", icon: "♙", adminOnly: true },
   { href: "/reports/calls", label: "Call reports", icon: "▥", adminOnly: true },
   { href: "/leads/new", label: "Add enquiry", icon: "+" },
@@ -53,6 +54,8 @@ function SidebarContent({ onNavigate, followUpCount, isAdmin }: { onNavigate?: (
                     ? pathname.startsWith("/quick-enquiry")
                 : item.href === "/employees"
                   ? pathname.startsWith("/employees")
+                  : item.href === "/attendance"
+                    ? pathname.startsWith("/attendance")
                   : item.href === "/reports/calls"
                     ? pathname.startsWith("/reports/calls")
                     : pathname === item.href;
